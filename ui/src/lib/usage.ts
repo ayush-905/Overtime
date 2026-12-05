@@ -164,7 +164,11 @@ export function windowsModel(
   inp: LimitsInput,
 ) {
   const now = inp.now;
-  const cap = sessionCap(inp);
+  // A finished window that never hit the limit held less than a full one, so a full
+  // window costs at least the most any of them cost.
+  const unhit = p.windows.filter((w) => !w.hitAt && w.end <= now).map((w) => w.cost);
+  const est = sessionCap(inp);
+  const cap = est || unhit.length ? Math.max(est || 0, ...unhit) : null;
   const exact = inp.exactOn && inp.exact?.status === 'ok' ? inp.exact.session : null;
   const windows: Win[] = p.windows.map((w) => ({ ...w }));
   // The window running now: the exact reset time wins over the rebuilt one.
@@ -177,7 +181,13 @@ export function windowsModel(
   }
   if (current) current.current = true;
   const pctOfCap = (w: Win) =>
-    w.hitAt ? 100 : w.current && exact ? exact.pct : cap ? Math.min(100, Math.round((w.cost / cap) * 100)) : null;
+    w.hitAt
+      ? 100
+      : w.current && exact
+        ? exact.pct
+        : cap
+          ? Math.min(w.current ? 100 : 99, Math.round((w.cost / cap) * 100))
+          : null;
   for (const w of windows) w.pct = pctOfCap(w);
   // If you keep working until your usual stop (on your working day), the next windows follow on from this one.
   const usualStop = hours?.typicalStop != null ? workDay(now) + hours.typicalStop : null;
