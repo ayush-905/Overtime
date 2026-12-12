@@ -14,7 +14,7 @@ browser.
 ## Install
 
 **The Mac app** (Apple Silicon, macOS 13 or later):
-**[download Overtime 0.6.5](https://github.com/ayush-905/Overtime/releases/download/v0.6.5/overtime-0.6.5-arm64.dmg)**
+**[download Overtime 0.6.6](https://github.com/ayush-905/Overtime/releases/download/v0.6.6/overtime-0.6.6-arm64.dmg)**
 (or see [all releases](https://github.com/ayush-905/Overtime/releases)), open the DMG and
 drag Overtime to Applications.
 
