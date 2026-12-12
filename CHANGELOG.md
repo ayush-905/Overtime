@@ -3,7 +3,7 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
-## Unreleased
+## 0.6.5 (12 December 2026)
 
 - **The 5-hour windows say how full they really got.** Fable 5.2, Mythos 5.2 and Haiku 5.5
   had no prices, so their use counted as $0, and a full window was the average of the last
