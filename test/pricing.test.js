@@ -12,14 +12,19 @@ import { spendSummary } from '../lib/limits.js';
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
 
 test('OpenAI standard rates distinguish versions, cached input and cache writes', () => {
-  // Official USD per million tokens, checked 2026-09-30.
+  // Official USD per million tokens, checked 2026-12-12.
   const rates = [
+    ['gpt-6.3-astra', 8, 0.4, 40, 10],
+    ['gpt-6.2-astra', 8, 0.4, 40, 10],
+    ['gpt-6.2-sol', 2, 0.1, 10, 2.5],
     ['gpt-6.1-sol', 2, 0.1, 10, 2.5],
     ['gpt-6-sol', 2, 0.2, 10, 2.5],
     ['gpt-6-astra', 10, 1, 50, 12.5],
+    ['gpt-6.1-terra', 1, 0.05, 5, 1.25],
     ['gpt-6-luna', 0.1, 0.01, 0.5, 0.125],
-    ['gpt-5.6-sol', 4, 0.4, 20, 5],
-    ['gpt-5.6', 4, 0.4, 20, 5],
+    ['gpt-6-cyber', 20, 2, 100, 25],
+    ['gpt-5.6-sol', 5, 0.5, 30, 6.25],
+    ['gpt-5.6', 5, 0.5, 30, 6.25],
     ['gpt-5.6-terra', 2, 0.2, 12, 2.5],
     ['gpt-5.6-luna', 0.2, 0.02, 1.2, 0.25],
     ['gpt-5.6-cyber', 12.5, 1.25, 75, 15.625],
@@ -79,6 +84,8 @@ test('long-context pricing includes cached tokens and applies to the whole reque
 
 test('Claude current and legacy rates include both cache TTLs and snapshot IDs', () => {
   const rates = [
+    ['fable-5-2', 8, 40, 0.2],
+    ['mythos-5-2', 8, 40, 0.2],
     ['fable-5-1', 10, 50, 0.25],
     ['mythos-5-1', 10, 50, 0.25],
     ['fable-5', 10, 50, 1],
@@ -91,11 +98,12 @@ test('Claude current and legacy rates include both cache TTLs and snapshot IDs',
     ['opus-4-5', 5, 25, 0.5],
     ['opus-4-1', 15, 75, 1.5],
     ['opus-4', 15, 75, 1.5],
-    ['sonnet-5-5', 2, 10, 0.2],
+    ['sonnet-5-5', 2, 10, 0.1],
     ['sonnet-5', 2, 10, 0.2],
     ['sonnet-4-6', 3, 15, 0.3],
     ['sonnet-4-5', 3, 15, 0.3],
     ['sonnet-4', 3, 15, 0.3],
+    ['haiku-5-5', 0.1, 0.5, 0.01],
     ['haiku-4-5', 1, 5, 0.1],
     ['3-5-haiku', 0.8, 4, 0.08],
   ];
@@ -114,6 +122,30 @@ test('Claude current and legacy rates include both cache TTLs and snapshot IDs',
   assert.equal(modelInfo('claude-sonnet-5-5').window, 1_000_000);
   assert.equal(modelInfo('claude-haiku-4-5-20251001').window, 200_000);
   assert.equal(modelInfo('claude-sonnet-4-5[1m]').window, 1_000_000);
+});
+
+test('Haiku 5.5 costs five times as much when the prompt is over 100,000 tokens', () => {
+  // Up to 100,000 tokens: $0.10 input, $0.01 cache read, $0.50 output; 5-minute writes 1.25x, hour writes 2x.
+  const under = { fresh: 40_000, cacheRead: 50_000, write5m: 6000, write1h: 4000, output: 1000 };
+  const normal = priceTokens('claude-haiku-5-5', under);
+  close(normal.input, 0.004);
+  close(normal.cacheRead, 0.0005);
+  close(normal.cacheWrite, (6000 * 1.25 * 0.1 + 4000 * 2 * 0.1) / 1e6);
+  close(normal.output, 0.0005);
+  // One more token of prompt, cached or not, and the whole request is $0.50 / $0.05 / $2.50.
+  for (const extra of [{ fresh: 40_001 }, { cacheRead: 50_001 }, { write5m: 6001 }, { write1h: 4001 }]) {
+    const tokens = { ...under, ...extra };
+    const big = priceTokens('claude-haiku-5-5', tokens);
+    close(big.input, (tokens.fresh * 0.5) / 1e6);
+    close(big.cacheRead, (tokens.cacheRead * 0.05) / 1e6);
+    close(big.cacheWrite, (tokens.write5m * 0.625 + tokens.write1h * 1) / 1e6);
+    close(big.output, 0.0025);
+  }
+  // The reply's length doesn't count toward the prompt.
+  close(priceTokens('claude-haiku-5-5', { fresh: 1000, output: 200_000 }).output, 0.1);
+  // No other Claude model has a second set of prices, and OpenAI's long-context rate is its own rule.
+  close(priceTokens('claude-haiku-4-5', { fresh: 300_000 }).input, 0.3);
+  assert.equal(longContextFrom('claude-haiku-5-5'), null);
 });
 
 test('Claude fast mode applies only to supported versions, including dated Opus 5', () => {
@@ -136,7 +168,7 @@ test('unlisted model versions remain unpriced instead of matching a substring', 
     'claude-sonnet-5-6',
     'claude-fable-5-9',
     'custom-opus-5-5',
-    'gpt-6.2-sol',
+    'gpt-6.9-sol',
   ]) {
     assert.equal(usageCost(model, { input_tokens: 1000 }), null, model);
   }

@@ -323,14 +323,14 @@ test('unpriced models remain in token totals and combined active time merges ove
 });
 
 test('one price table: a GPT model in a Claude Code transcript is priced like Codex prices it', () => {
-  // gpt-5.6-sol: $4 input, $0.40 cache read, $20 output, $5 cache write per million tokens.
+  // gpt-5.6-sol: $5 input, $0.50 cache read, $30 output, $6.25 cache write per million tokens.
   const cost = usageCost('gpt-5.6-sol', {
     input_tokens: 1000,
     cache_read_input_tokens: 2000,
     cache_creation_input_tokens: 1000,
     output_tokens: 500,
   });
-  assert.ok(Math.abs(cost - (1000 * 4 + 2000 * 0.4 + 1000 * 5 + 500 * 20) / 1e6) < 1e-12);
+  assert.ok(Math.abs(cost - (1000 * 5 + 2000 * 0.5 + 1000 * 6.25 + 500 * 30) / 1e6) < 1e-12);
   assert.ok(
     Math.abs(
       codexUsage('gpt-5.6-sol', {

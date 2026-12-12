@@ -11,6 +11,10 @@ What changed in each release of Overtime. The newest is first, and each one has 
   far down. A full window came out at about $18 when it holds about $149, and nearly every
   window showed 100%. Those models are priced now, a full window is the largest recent hit,
   and a window that never hit the limit is never shown as full.
+- **Prices match today's lists.** GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and
+  GPT-6 Cyber had no prices, so Codex sessions on them counted as $0. GPT-5.6 Sol is $5 and $30
+  per million tokens, not $4 and $20, and Sonnet 5.5's cache reads are $0.10, not $0.20. Haiku
+  5.5 now costs five times as much for a prompt over 100,000 tokens, as Anthropic charges.
 
 ## 0.6.4 (23 October 2026)
 

@@ -397,7 +397,7 @@ const EARLIER = [
 const PRICES = {
   'claude-opus-5-5': [4, 20, 0.2, 5],
   'claude-sonnet-5': [2, 10, 0.2, 2.5],
-  'claude-sonnet-5-5': [2, 10, 0.2, 2.5],
+  'claude-sonnet-5-5': [2, 10, 0.1, 2.5],
   'claude-haiku-4-5': [1, 5, 0.1, 1.25],
   'gpt-6.1-sol': [2, 10, 0.1, 2.5],
 };
