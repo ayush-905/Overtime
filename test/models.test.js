@@ -30,11 +30,11 @@ test('a model the catalog lacks keeps its whole name, and stays unpriced', () =>
   assert.equal(modelName('gemini-2.0-flash'), 'Gemini 2.0 Flash');
   assert.equal(modelName('google/gemini-2.5-pro'), 'Gemini 2.5 Pro');
   assert.equal(modelName('kimi-k2'), 'Kimi K2');
-  assert.equal(modelName('gpt-6.2-sol'), 'GPT-6.2 Sol');
+  assert.equal(modelName('gpt-6.9-sol'), 'GPT-6.9 Sol');
   assert.equal(modelName('claude-opus-6-1'), 'Opus 6.1'); // a Claude version the table doesn't list yet
   assert.equal(modelName('unknown'), 'unknown');
   assert.equal(modelName(null), 'unknown');
-  for (const id of ['gemini-2.5-pro', 'claude-opus-6-1', 'gpt-6.2-sol'])
+  for (const id of ['gemini-2.5-pro', 'claude-opus-6-1', 'gpt-6.9-sol'])
     assert.equal(usageCost(id, { input_tokens: 1000 }), null, id);
 });
 
