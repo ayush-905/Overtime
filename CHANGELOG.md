@@ -3,7 +3,7 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
-## Unreleased
+## 0.6.6 (12 December 2026)
 
 - **Electron's security fixes.** The app is built on Electron 44.12.2 (it was 44.4.5), and the
   tools that build it and the dashboard are updated for their own security fixes too.
