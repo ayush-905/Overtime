@@ -3,6 +3,15 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
+## Unreleased
+
+- **The 5-hour windows say how full they really got.** Fable 5.2, Mythos 5.2 and Haiku 5.5
+  had no prices, so their use counted as $0, and a full window was the average of the last
+  three limit hits, which two hits after a few dollars here (the rest used elsewhere) dragged
+  far down. A full window came out at about $18 when it holds about $149, and nearly every
+  window showed 100%. Those models are priced now, a full window is the largest recent hit,
+  and a window that never hit the limit is never shown as full.
+
 ## 0.6.4 (23 October 2026)
 
 - **Workflow subagents count.** Claude Code keeps the subagents a workflow starts a folder

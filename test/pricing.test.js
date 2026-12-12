@@ -134,7 +134,7 @@ test('unlisted model versions remain unpriced instead of matching a substring', 
     'claude-opus-5-50',
     'claude-opus-4-9',
     'claude-sonnet-5-6',
-    'claude-fable-5-2',
+    'claude-fable-5-9',
     'custom-opus-5-5',
     'gpt-6.2-sol',
   ]) {
