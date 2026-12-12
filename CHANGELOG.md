@@ -3,6 +3,11 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
+## Unreleased
+
+- **Electron's security fixes.** The app is built on Electron 44.12.2 (it was 44.4.5), and the
+  tools that build it and the dashboard are updated for their own security fixes too.
+
 ## 0.6.5 (12 December 2026)
 
 - **The 5-hour windows say how full they really got.** Fable 5.2, Mythos 5.2 and Haiku 5.5
