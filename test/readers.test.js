@@ -43,7 +43,7 @@ test('a tool call counts once, and its edits only once it went through', () => {
       [20, 'error', 'Blocked by file permissions'],
     ],
   );
-  assert.deepEqual(f.edits, [[10, 2, 1, f, '/w/a.txt']]);
+  assert.deepEqual(f.edits, [[10, 2, 1, f, '/w/a.txt', 'c1']]);
 });
 
 test('a session starts with its id, the session it belongs to, and its folder', () => {

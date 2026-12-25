@@ -194,6 +194,11 @@ Claude Code's limits come from one of two places:
   you hit a limit. It only counts Claude Code on this Mac, and it has no weekly figure until
   you've hit the weekly limit once.
 
+When you use a **limit reset**, the window keeps its usual end but starts again from nothing, so
+spend, the forecast, the chart and the alerts count from the reset. The exact numbers show it
+(the % falls while the reset time stays the same), even if Overtime was closed; the estimate
+goes by work that carries on after you hit a limit.
+
 **Exact limits from Anthropic**, in Settings under *Plan limits*, switches the exact check
 off: then nothing leaves your Mac.
 
@@ -228,6 +233,11 @@ section. It lists the tools whose folder is on your Mac, and with more than one 
 say which one they're from, and time you worked with several at once counts once. Plan
 limits always stay separate.
 
+- A Claude Code session started as a copy of another (a fork, a side chat, a rewind) counts
+  only what's its own; what it copied counts once, in the session it was made in.
+- The threads of a Claude project count when they run on this Mac, with what you type in the
+  project as your messages. Its coordinator and the threads that run in the cloud leave nothing
+  here, so they only show in the exact plan limits.
 - Codex history covers its last 31 days, including old chats you resumed.
 - A Codex edit counts once its patch went through; edits made by shell commands can't be
   told apart, so they aren't counted. A failed command counts as a tool failure, including
@@ -256,8 +266,8 @@ limits always stay separate.
   runs `ps` and `lsof` every 10 seconds while a page is open.
 - **Writes** only to its own folder, `~/.overtime`: your settings (`settings.json`), the
   hour your day starts and whether search is on (`prefs.json`), a summary of each day for
-  the activity heatmap (`history.json`, a few KB a month, kept 400 days), and the Mac app's
-  `desktop.json`. **Resume in Terminal**
+  the activity heatmap (`history.json`, a few KB a month, kept 400 days), when a plan limit
+  was reset early (`limit-resets.json`), and the Mac app's `desktop.json`. **Resume in Terminal**
   leaves a small script there for a minute. The one exception is **Make a command**, under
   *Prompts you repeat*: pressing **Create** writes that one new file to `~/.claude/commands`,
   `~/.codex/prompts` or Pi's `~/.pi/agent/prompts`, never over one that's there.

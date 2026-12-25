@@ -752,7 +752,7 @@ function Data() {
       </Row>
       <Row
         title="Overtime's own files"
-        note="Everything on this page, your names, pins, layouts and plans (settings.json), the hour your day starts and whether search is on (prefs.json), and a summary of each day for the activity heatmap (history.json), so it reaches back past the 30 days your transcripts cover."
+        note="Everything on this page, your names, pins, layouts and plans (settings.json), the hour your day starts and whether search is on (prefs.json), when a plan limit was reset early (limit-resets.json), and a summary of each day for the activity heatmap (history.json), so it reaches back past the 30 days your transcripts cover."
       >
         <code className="rounded-sm bg-sunken px-1.5 py-0.5 text-detail">~/.overtime</code>
       </Row>

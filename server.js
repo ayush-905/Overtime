@@ -13,7 +13,8 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createFeed, view } from './lib/agents.js';
 import { createWatcher } from './lib/watcher.js';
-import { createUsageIndex, estimateLimits, exactLimits, forgetLogin, windowSpend, spendSummary } from './lib/limits.js';
+import { createUsageIndex, estimateLimits, exactLimits, forgetLogin, windowUse, spendSummary } from './lib/limits.js';
+import { createResetLog } from './lib/early-resets.js';
 import {
   computeInsights,
   sessionDetail,
@@ -88,6 +89,9 @@ let prefs = cleanPrefs(await store.read('prefs.json', DEFAULT_PREFS));
 setWorkdayHour(prefs.workdayHour);
 usageIndex.setSearch(prefs.search);
 let history = await store.read('history.json', { version: 1, days: {} });
+// When a plan limit started over early, and the last reading of each to tell by.
+const resetLog = createResetLog(await store.read('limit-resets.json', null));
+usageIndex.noteResets(resetLog.list());
 /** @type {Record<string, import('./types/api.js').DailyTotal[]> | null} */
 let dailyFresh = null; // the last 30 days from the transcripts, per provider view
 /** @type {string[]} */
@@ -104,6 +108,20 @@ function limits(now) {
     limitsComputedAt = now;
   }
   return limitsEstimate;
+}
+
+/** Compare Anthropic's numbers with the last ones, to notice a limit that started over early. */
+function noteReading(/** @type {import('./types/api.js').ExactLimitsOk} */ exact) {
+  const known = resetLog.list();
+  const changed = [
+    resetLog.note('session', exact.session, exact.fetchedAt, claudeIndex),
+    resetLog.note('weekly', exact.weekly, exact.fetchedAt, claudeIndex),
+  ];
+  if (changed.includes(true)) store.write('limit-resets.json', resetLog.value());
+  if (resetLog.list() === known) return;
+  usageIndex.noteResets(resetLog.list());
+  limitsComputedAt = 0;
+  insightsComputedAt = 0;
 }
 
 /** @type {import('./types/api.js').Analytics | null} */
@@ -473,6 +491,9 @@ const ROUTES = {
       if (body.history === true) {
         history = { version: 1, days: {} };
         store.write('history.json', history);
+        resetLog.clear();
+        usageIndex.noteResets(resetLog.list());
+        store.write('limit-resets.json', resetLog.value());
       }
       insightsComputedAt = 0;
       res.writeHead(204).end();
@@ -498,18 +519,14 @@ const ROUTES = {
       const force = url.searchParams.get('fresh') === '1';
       if (force) await refreshLocal();
       const result = await exactLimits({ force });
+      if (result.status !== 'ok') return json(res, 200, result);
+      noteReading(result);
       // Add what each window has cost so far, from the local usage index.
-      const withSpend = (w, length) =>
-        w?.resetsAt ? { ...w, spend: windowSpend(claudeIndex, w.resetsAt - length) } : w;
-      const body =
-        result.status === 'ok'
-          ? {
-              ...result,
-              session: withSpend(result.session, 5 * 3_600_000),
-              weekly: withSpend(result.weekly, 7 * 86_400_000),
-            }
-          : result;
-      json(res, 200, body);
+      json(res, 200, {
+        ...result,
+        session: windowUse(claudeIndex, 'session', result.session),
+        weekly: windowUse(claudeIndex, 'weekly', result.weekly),
+      });
     },
   },
   '/office': {

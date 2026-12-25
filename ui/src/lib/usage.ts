@@ -64,7 +64,8 @@ export function dailyShare(info: Info, inp: LimitsInput): Share | null {
     cap && todaySpend != null && info.spent != null
       ? Math.min(info.pct, (Math.min(todaySpend, info.spent) / cap) * 100)
       : null;
-  const from = Math.max(today0, info.resetsAt - 7 * DAY);
+  // The days it has to last count from midnight, or from when the week started over today.
+  const from = Math.max(today0, info.resetsAt - 7 * DAY, info.earlyResets?.at(-1)?.at ?? 0);
   return {
     share: (left + (usedToday || 0)) / Math.max(1, (info.resetsAt - from) / DAY),
     tomorrowShare: left / Math.max(1, (info.resetsAt - tomorrow0) / DAY),
@@ -152,6 +153,7 @@ type Win = {
   end: number;
   cost: number;
   hitAt: number | null;
+  early?: { at: number[]; peak: number; outs: [number, number][] };
   current?: boolean;
   projected?: boolean;
   pct?: number | null;
@@ -166,7 +168,8 @@ export function windowsModel(
   const now = inp.now;
   // A finished window that never hit the limit held less than a full one, so a full
   // window costs at least the most any of them cost.
-  const unhit = p.windows.filter((w) => !w.hitAt && w.end <= now).map((w) => w.cost);
+  // (One a reset started over held that much between resets, not in all.)
+  const unhit = p.windows.filter((w) => !w.hitAt && w.end <= now).map((w) => w.early?.peak ?? w.cost);
   const est = sessionCap(inp);
   const cap = est || unhit.length ? Math.max(est || 0, ...unhit) : null;
   const exact = inp.exactOn && inp.exact?.status === 'ok' ? inp.exact.session : null;
@@ -186,7 +189,7 @@ export function windowsModel(
       : w.current && exact
         ? exact.pct
         : cap
-          ? Math.min(w.current ? 100 : 99, Math.round((w.cost / cap) * 100))
+          ? Math.min(w.current ? 100 : 99, Math.round(((w.early?.peak ?? w.cost) / cap) * 100))
           : null;
   for (const w of windows) w.pct = pctOfCap(w);
   // If you keep working until your usual stop (on your working day), the next windows follow on from this one.
@@ -207,7 +210,11 @@ export function windowsModel(
           tip: `If you keep working, a fresh window starts around ${clock(w.start)}`,
         },
       ];
-    const tip = `${weekday(w.start)} ${clock(w.start)} → ${clock(w.end)} · ≈ ${money(w.cost)}${w.pct != null ? ` · about ${w.pct}% full` : ''}${w.hitAt ? ` · limit hit at ${clock(w.hitAt)}, ${duration(w.end - w.hitAt)} out` : ''}${w.current ? ' · running now' : ''}`;
+    // Locked out from each hit until the window ended, or a reset let you back in.
+    const outs = w.early?.outs ?? (w.hitAt ? [[w.hitAt, w.end] as [number, number]] : []);
+    const hits = outs.map(([from, to]) => ` · limit hit at ${clock(from)}, ${duration(to - from)} out`).join('');
+    const early = w.early ? ` · reset early at ${listText(w.early.at.map((t) => clock(t)))}` : '';
+    const tip = `${weekday(w.start)} ${clock(w.start)} → ${clock(w.end)} · ≈ ${money(w.cost)}${w.pct != null ? ` · about ${w.pct}% full` : ''}${hits}${early}${w.current ? ' · running now' : ''}`;
     const mix = w.pct != null ? Math.round(14 + w.pct * 0.76) : 30;
     const list: CalendarBlock[] = [
       {
@@ -220,10 +227,10 @@ export function windowsModel(
         dark: mix >= 55,
       },
     ];
-    if (w.hitAt)
+    for (const [from, to] of outs)
       list.push({
-        from: w.hitAt,
-        to: w.end,
+        from,
+        to,
         gap: true,
         tip,
         color: 'repeating-linear-gradient(135deg, var(--bad-fill) 0 3px, transparent 3px 7px)',
@@ -422,19 +429,34 @@ export function claudeWindow(inp: LimitsInput, kind: 'session' | 'weekly'): Char
   const end = info.resetsAt;
   const start = end - length;
   const series = session ? usage.fine : usage.hourly;
-  // Local spend in each step of the window, and the running total.
-  const steps: { a: number; b: number; cost: number; cum: number }[] = [];
-  let total = 0;
+  const pctMode = info.pct != null;
+  const pctNow = pctMode ? Math.max(0, Math.min(100, info.limited ? 100 : info.pct!)) : null;
+  // The window in stretches: one, unless a reset started it over part way. Each
+  // fills from nothing to the % it ended at, the last to the % now.
+  const resets = (info.earlyResets || []).filter((r) => r.at > start && r.at <= now);
+  const stretches = [start, ...resets.map((r) => r.at)].map((from, i) => ({
+    from,
+    to: resets[i]?.at ?? now,
+    pct: resets[i]?.pct ?? pctNow,
+    total: 0,
+  }));
+  type Stretch = (typeof stretches)[number];
+  // Local spend in each step of the window, and the running total of its stretch.
+  // A step a reset falls in belongs to the stretch it's mostly in.
+  const steps: { a: number; b: number; cost: number; cum: number; of: Stretch }[] = [];
   series.costs.forEach((cost, i) => {
     const a = series.from + i * series.step;
     const b = a + series.step;
     if (b <= start || a > now) return;
-    total += cost;
-    steps.push({ a: Math.max(a, start), b: Math.min(b, now), cost, cum: total });
+    const from = Math.max(a, start);
+    const to = Math.min(b, now);
+    const of = stretches.findLast((s) => s.from <= (from + to) / 2) ?? stretches[0];
+    of.total += cost;
+    steps.push({ a: from, b: to, cost, cum: of.total, of });
   });
-  const pctMode = info.pct != null;
-  const pctNow = pctMode ? Math.max(0, Math.min(100, info.limited ? 100 : info.pct!)) : null;
-  const valueAt = (cum: number) => (pctMode ? (total > 0 ? (cum / total) * pctNow! : 0) : cum);
+  const { total } = stretches[stretches.length - 1];
+  const valueAt = (st: { cum: number; of: Stretch } | undefined) =>
+    !st ? 0 : !pctMode ? st.cum : st.of.total > 0 ? (st.cum / st.of.total) * st.of.pct! : 0;
   const nowValue = pctMode ? pctNow! : total;
   // Where it's heading: your pace over the last 30 minutes (session) or 7 days (weekly).
   const rates: Partial<NonNullable<LimitsInput['limits']>['rates']> = inp.limits?.rates || {};
@@ -442,15 +464,21 @@ export function claudeWindow(inp: LimitsInput, kind: 'session' | 'weekly'): Char
   // The limit's size in dollars is the one the limit card's forecast goes by, so they agree.
   const cap = pctMode ? info.size : null;
   const rate = pctMode ? (cap ? (costRate / cap) * 100 : 0) : costRate;
-  const points: [number, number][] = [[start, 0], ...steps.map((st) => [st.b, valueAt(st.cum)] as [number, number])];
+  const points = stretches.flatMap((s, i): [number, number][] => {
+    const mine = steps.filter((st) => st.of === s);
+    const line = mine.map((st): [number, number] => [Math.max(s.from, Math.min(st.b, s.to)), valueAt(st)]);
+    // Up to the reset, where it drops back to nothing.
+    const end: [number, number][] = i < stretches.length - 1 ? [[s.to, pctMode ? s.pct! : s.total]] : [];
+    return [[s.from, 0], ...line, ...end];
+  });
   if (pctMode && total === 0 && pctNow! > 0) points.push([now, pctNow!]); // used elsewhere, like claude.ai
   const colMs = session ? 5 * MINUTE : 6 * HOUR;
   const colTip = (a: number, b: number) => {
     const inCol = steps.filter((st) => st.a >= a && st.a < a + colMs);
     const cost = inCol.reduce((n, st) => n + st.cost, 0);
-    const cum = inCol.length ? inCol[inCol.length - 1].cum : steps.filter((st) => st.a < a).pop()?.cum || 0;
+    const last = inCol.length ? inCol[inCol.length - 1] : steps.filter((st) => st.a < a).pop();
     const range = session ? `${clock(a)}–${clock(b)}` : `${weekday(a)} ${clock(a)}–${clock(b)}`;
-    return `${range} · ≈ ${money(cost)}\n${pctMode ? `${pctText(valueAt(cum))}% used by then` : `≈ ${money(cum)} so far`}`;
+    return `${range} · ≈ ${money(cost)}\n${pctMode ? `${pctText(valueAt(last))}% used by then` : `≈ ${money(last?.cum || 0)} so far`}`;
   };
   const basis = session ? 'over the last 30 minutes' : 'over the last 7 days';
   const chart = chartOf({
@@ -468,7 +496,7 @@ export function claudeWindow(inp: LimitsInput, kind: 'session' | 'weekly'): Char
   });
   return {
     chart,
-    sub: subOf(start, end, now, session),
+    sub: `${subOf(start, end, now, session)}${resets.length ? ` · reset early ${whenText(resets[resets.length - 1].at)}` : ''}`,
     stats: windowStats(
       chart,
       pctMode ? `${pctNow}%` : `≈ ${money(total)}`,

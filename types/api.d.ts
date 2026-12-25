@@ -225,6 +225,8 @@ export type OpenSessions = {
 export type Calibration = { lastHitAt: EpochMs; samples: number };
 /** The 5-hour session window, as the local estimate sees it. */
 export type EstimateSession = {
+  /** When a reset started this window over; `used` and `pct` count from the last one. */
+  earlyResets?: EarlyReset[];
   /** Whether a window is running now. */
   active: boolean;
   start: EpochMs | null;
@@ -240,6 +242,8 @@ export type EstimateSession = {
 };
 /** The weekly window, as the local estimate sees it. */
 export type EstimateWeekly = {
+  /** When a reset started this window over; `used` and `pct` count from the last one. */
+  earlyResets?: EarlyReset[];
   resetsAt: EpochMs | null;
   /** No reset known, so it's the last 7 days. */
   rolling: boolean;
@@ -249,6 +253,8 @@ export type EstimateWeekly = {
   capacity: Usd | null;
   calibration: Calibration | null;
 };
+/** A limit that started over before its time, as when you use a limit reset: when, and the % used just before (lib/early-resets.js). */
+export type EarlyReset = { at: EpochMs; pct: number };
 /** Claude Code's plan limits estimated from local usage (lib/limits.js estimateLimits). */
 export type LimitsEstimate = {
   source: 'estimate';
@@ -662,7 +668,15 @@ export type AgentHours = {
 };
 
 /** A 5-hour session window. */
-export type SessionWindow = { start: EpochMs; end: EpochMs; cost: Usd; hitAt: EpochMs | null };
+export type SessionWindow = {
+  start: EpochMs;
+  end: EpochMs;
+  cost: Usd;
+  /** When you first hit its limit. */
+  hitAt: EpochMs | null;
+  /** On a window a reset started over: when, the most it cost between resets, and each time you were locked out. */
+  early?: { at: EpochMs[]; peak: Usd; outs: [from: EpochMs, to: EpochMs][] };
+};
 /** When to send a first message to fit one more window into your day (times are ms after the day's start). */
 export type WindowsAdvice = { start: Ms; stop: Ms; useful: number; by: Ms; lead: Ms; resets: Ms[] };
 /** Claude Code's 5-hour windows of the last 7 days, and a plan (lib/insights/you.js sessionPlan). */
@@ -799,6 +813,8 @@ export type DailyTotal = {
   agentMs: Ms;
   messages: number;
   sessions: number;
+  /** Tokens of requests repeated in another transcript, left out of `tokens`. */
+  copied?: Tokens;
 };
 
 /** Everything computeInsights works out for one provider view. */
@@ -1063,8 +1079,11 @@ export type ExactLimitsProblem =
   | { source: 'exact'; status: 'no-login' | 'expired' | 'error'; message: string };
 /** What exactLimits answers. */
 export type ExactLimits = ExactLimitsOk | ExactLimitsProblem;
-/** An exact window with what it has cost so far, from the local index (null before it's read). */
-export type ExactWindowSpend = ExactWindow & { spend?: SpendTotals | null };
+/**
+ * An exact window with what it has cost so far, from the local index (null before
+ * it's read): since it started, or since the last of `earlyResets`.
+ */
+export type ExactWindowSpend = ExactWindow & { spend?: SpendTotals | null; earlyResets?: EarlyReset[] };
 /** /api/limits/exact: Anthropic's numbers, each window with its spend so far. */
 export type ExactLimitsResponse =
   | (Omit<ExactLimitsOk, 'session' | 'weekly'> & { session: ExactWindowSpend | null; weekly: ExactWindowSpend | null })

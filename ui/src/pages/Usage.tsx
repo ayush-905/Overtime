@@ -162,6 +162,7 @@ function LimitHalf({ kind, inp }: { kind: 'session' | 'weekly'; inp: LimitsInput
   }
   const used = Math.max(0, Math.min(100, info.pct));
   const left = Math.max(0, 100 - used);
+  const early = info.earlyResets?.at(-1);
   const o = info.outlook;
   const projected = o ? Math.max(used, Math.min(100, o.projected)) : used;
   const share = kind === 'weekly' && isActive(info) ? dailyShare(info, inp) : null;
@@ -181,7 +182,9 @@ function LimitHalf({ kind, inp }: { kind: 'session' | 'weekly'; inp: LimitsInput
       <Meter left={left} projectedLeft={o ? 100 - projected : null} label={`${title} left`} />
       <p className="text-detail text-muted">
         {used}% used
-        {info.spent != null ? ` · ≈ ${money(info.spent)} ${kind === 'session' ? 'this session' : 'this week'}` : ''}
+        {info.spent != null
+          ? ` · ≈ ${money(info.spent)} ${early ? `since its early reset (${whenText(early.at)})` : kind === 'session' ? 'this session' : 'this week'}`
+          : ''}
       </p>
       <OutlookLine o={o} />
       {shareWords && (
@@ -378,7 +381,7 @@ function WindowsCard({ inp }: { inp: LimitsInput }) {
               label="Limit hits"
               value={p.hits}
               sub={p.hits ? `${duration(p.lockedMs)} out` : undefined}
-              tip="Windows where you hit the session limit, and how long you were locked out until they reset"
+              tip="Times you hit the session limit, and how long you were locked out until it reset"
             />
           </dl>
         </div>

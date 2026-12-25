@@ -7,6 +7,7 @@ import { ago, duration, HOUR, MINUTE, DAY, whenText } from './format';
 import { SOURCE, isSource } from './sources';
 import type {
   CodexWindow as ApiCodexWindow,
+  EarlyReset,
   EstimateSession,
   EstimateWeekly,
   ExactWindowSpend,
@@ -20,11 +21,11 @@ import type {
 export type { SpendSeries } from '@/data/types';
 /** The session or weekly window of the estimate: the two read alike. */
 type EstimateWindow = Omit<EstimateSession, 'active' | 'start'> &
-  Partial<Pick<EstimateSession, 'active' | 'start'>> &
+  Partial<Pick<EstimateSession, 'active' | 'start' | 'earlyResets'>> &
   Partial<Pick<EstimateWeekly, 'rolling'>>;
 /** Claude Code's plan limits estimated on this Mac (the snapshot's `limits`). */
 export type Estimate = Omit<LimitsEstimate, 'session' | 'weekly'> & { session: EstimateWindow; weekly: EstimateWindow };
-type ExactWindow = Pick<ExactWindowSpend, 'pct' | 'resetsAt'> & { spend?: { cost: number } | null };
+type ExactWindow = Pick<ExactWindowSpend, 'pct' | 'resetsAt' | 'earlyResets'> & { spend?: { cost: number } | null };
 /** Anthropic's numbers (/api/limits/exact), or why there are none. */
 export type Exact = {
   status: string;
@@ -146,6 +147,8 @@ export type LimitInfo =
       spent: number | null;
       /** The limit's size in dollars, which its forecast and the window's chart both go by. */
       size: number | null;
+      /** When a reset started it over early: `pct` and `spent` count from the last one. */
+      earlyResets?: EarlyReset[];
       active: true;
       stale?: boolean;
       rolling?: boolean;
@@ -173,6 +176,7 @@ export function limitInfo(inp: LimitsInput, kind: 'session' | 'weekly'): LimitIn
       limited,
       spent,
       size,
+      ...(w.earlyResets && { earlyResets: w.earlyResets }),
       active: true,
       stale,
       outlook: stale ? null : outlook({ pct: w.pct, spent, size, resetsAt: w.resetsAt, limited }, rate, basis, inp.now),
@@ -188,6 +192,7 @@ export function limitInfo(inp: LimitsInput, kind: 'session' | 'weekly'): LimitIn
     limited: w.limited,
     spent: w.used,
     size,
+    ...(w.earlyResets && { earlyResets: w.earlyResets }),
     active: true,
     rolling: w.rolling,
     outlook: outlook(
@@ -246,6 +251,7 @@ export type QuotaItem = {
   limited: boolean;
   outlook: Outlook | null;
   spent?: number | null;
+  earlyResets?: EarlyReset[];
   source: string | undefined;
   observedAt: number | undefined;
   stale: boolean;
@@ -279,6 +285,7 @@ export function quotaItems(inp: LimitsInput, provider = 'all'): QuotaItem[] {
         limited: !!i?.limited,
         outlook: stale ? null : i?.outlook || null,
         spent: i?.spent,
+        ...(i?.earlyResets && { earlyResets: i.earlyResets }),
         source: exact ? 'exact' : 'estimate',
         observedAt: exact ? inp.exact!.fetchedAt : inp.limits?.computedAt,
         stale: !!stale,

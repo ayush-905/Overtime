@@ -3,6 +3,25 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
+## Unreleased
+
+- **A limit reset shows as one.** When you use one of Claude's limit resets, the window keeps its
+  usual end but starts again from nothing, and Overtime went on counting what you'd spent before
+  it. The limit then looked many times its size, so the forecast said you had plenty left, and
+  no alert came when you filled the window again. Spend, the limit's size, the forecast, today's
+  share, the chart, the 5-hour windows and the alerts now count from the reset, also when you used
+  it while Overtime was closed. Without the exact numbers, work that goes on after you hit a limit
+  shows it.
+- **Forked sessions count once.** Claude Code starts a fork, a side chat or a rewind with a copy
+  of the conversation so far, and writes a session that moves folder out again. Overtime counted
+  those copies as new work, in cost, tokens, messages, tool calls and lines changed. Each now
+  counts once, in the session it was made in, and so your totals can go down. The limit sizes the
+  estimate learned from past hits do too. Days on the heatmap from the last four weeks are
+  corrected; older ones stay as they were kept.
+- **Messages you type in a Claude project count.** A project's threads that run on your Mac got
+  your messages in a wrapping Overtime threw away, so they weren't counted or found by search, and
+  the threads had no proper title. What the project's coordinator writes isn't taken for yours.
+
 ## 0.6.7 (25 December 2026)
 
 - **Opus 5.6, Sonnet 5.6 and GPT-6.2 Cyber are priced.** All three came out on 21 December and
