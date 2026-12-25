@@ -3,7 +3,7 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
-## Unreleased
+## 0.6.7 (25 December 2026)
 
 - **Opus 5.6, Sonnet 5.6 and GPT-6.2 Cyber are priced.** All three came out on 21 December and
   had no prices, so sessions on them counted as $0. Opus 5.6 is $4 and $20 per million tokens and
