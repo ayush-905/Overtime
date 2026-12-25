@@ -148,9 +148,25 @@ export function checkLimits(
     if (w.usedPercent == null || w.expired || w.stale || quotaFreshness(w, now).stale || !w.resetsAt || w.idle)
       continue;
     // Keyed by window, with the reset rounded so an estimate, the exact numbers
-    // and a recorded report of the same window all agree on it.
-    const win = `${w.id}:${Math.round(w.resetsAt / (10 * MINUTE))}`;
+    // and a recorded report of the same window all agree on it. One that a reset
+    // started over early is a new window as far as this goes, though it ends when it did.
+    const usual = `${w.id}:${Math.round(w.resetsAt / (10 * MINUTE))}`;
+    const early = w.earlyResets || [];
+    const win = early.length ? `${usual}:early${early.length}` : usual;
     const name = `${providerName(w.provider)} ${w.label.toLowerCase()} limit`;
+    for (let i = 0; i < early.length; i++) {
+      const before = i ? `${usual}:early${i}` : usual;
+      if (!memory.hot[before]) continue;
+      delete memory.hot[before];
+      dirty = true;
+      if (prefs.reset && i === early.length - 1 && now - early[i].at < RESET_GRACE_MS)
+        out.push({
+          title: `Your ${name} has reset early`,
+          body: `You're back to 100% on it. It still resets ${whenText(w.resetsAt)} as usual.`,
+          tag: `${before}:reset`,
+          level: 'good',
+        });
+    }
     const used = w.usedPercent;
     if (used >= 90 && !memory.hot[win]) {
       memory.hot[win] = { resetsAt: w.resetsAt, name, session: w.id === 'claude:session' };

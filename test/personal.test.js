@@ -149,10 +149,39 @@ test('a past day whose transcripts have gone keeps what was kept for it, in the 
   const { history, changed } = mergeHistory(kept, fresh, now);
   assert.ok(changed);
   assert.deepEqual(history.days[dayKey(day(10))].all, { cost: 40, tokens: 9000, messages: 12 });
-  assert.deepEqual(history.days[dayKey(day(5))].all, { cost: 1.5, tokens: 100, messages: 1 });
+  assert.deepEqual(history.days[dayKey(day(5))].all, { cost: 1.5, tokens: 100, messages: 1, once: true });
   const shown = historyDays(history, fresh, 'all');
   assert.equal(shown.find((d) => dayKey(d.day) === dayKey(day(10))).cost, 40);
   assert.equal(shown.find((d) => dayKey(d.day) === dayKey(day(5))).cost, 1.5);
+});
+
+test('a day kept while copied requests counted twice gives way to the lower, right count, but not to one with sessions gone', () => {
+  const now = new Date(2026, 8, 28, 15).getTime();
+  const day = (ago) => new Date(2026, 8, 28 - ago).getTime();
+  const kept = {
+    days: {
+      [dayKey(day(10))]: { all: { cost: 40, tokens: 9000, messages: 12 } },
+      [dayKey(day(7))]: { all: { cost: 40, tokens: 9000, messages: 12 } },
+      [dayKey(day(5))]: { all: { cost: 20, tokens: 5000, messages: 6, once: true } },
+    },
+  };
+  const fresh = {
+    all: Array.from({ length: 30 }, (_, i) => ({ day: day(29 - i), cost: 0, tokens: 0, messages: 0, copied: 0 })),
+  };
+  // Day 10 had 4,000 of its tokens counted twice. Day 7 did too, and has lost a session since.
+  Object.assign(fresh.all[19], { cost: 22, tokens: 5000, messages: 7, copied: 4000 });
+  Object.assign(fresh.all[22], { cost: 10, tokens: 2000, messages: 3, copied: 4000 });
+  // Day 5 was kept with each request counted once, so its copies say nothing about what's gone.
+  Object.assign(fresh.all[24], { cost: 9, tokens: 2000, messages: 2, copied: 4000 });
+  const { history } = mergeHistory(kept, fresh, now);
+  assert.deepEqual(history.days[dayKey(day(10))].all, { cost: 22, tokens: 5000, messages: 7, once: true });
+  assert.deepEqual(history.days[dayKey(day(7))].all, kept.days[dayKey(day(7))].all);
+  assert.deepEqual(history.days[dayKey(day(5))].all, kept.days[dayKey(day(5))].all);
+  // The heatmap says the same before anything is written.
+  const cost = (ago) => historyDays(kept, fresh, 'all').find((d) => dayKey(d.day) === dayKey(day(ago))).cost;
+  assert.deepEqual([cost(10), cost(7), cost(5)], [22, 40, 20]);
+  // Written once, it stays.
+  assert.equal(mergeHistory(history, fresh, now).changed, false);
 });
 
 test('settings the server takes are checked, and a bad value keeps the one before', () => {
