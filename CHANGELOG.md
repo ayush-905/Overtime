@@ -9,6 +9,11 @@ What changed in each release of Overtime. The newest is first, and each one has 
   had no prices, so sessions on them counted as $0. Opus 5.6 is $4 and $20 per million tokens and
   Sonnet 5.6 is $2 and $10, the same as the 5.5 models, and GPT-6.2 Cyber is $40 and $200. Every
   other price was checked against Anthropic's and OpenAI's lists again, and none had changed.
+- **The menu bar shows the providers' logos again.** Since 0.6.1, when the pages got their
+  security policy, the menu bar's picture of every limit was drawn without Claude's and Codex's
+  logos, the figures standing alone with a gap before each pair. The page loaded Claude's mark
+  in a way the policy refuses, and gave up on both logos. It reads them another way now, and
+  the policy is as strict as it was.
 
 ## 0.6.6 (12 December 2026)
 

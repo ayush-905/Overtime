@@ -8,12 +8,14 @@
 // for it.
 // The popover's page is hidden most of the time, so the logos are decoded with
 // createImageBitmap (an <img> never finishes decoding there) and nothing waits
-// on an animation frame.
+// on an animation frame. They're read with assetBlob, not fetch(): the build
+// inlines Claude's mark, and the page's policy refuses to fetch a data: address.
 
 import { useEffect } from 'react';
 import { useLive, WORKING } from '@/data/live';
 import { useLimits } from '@/data/limits';
 import { bridge, inPopover, type Glance } from '@/data/desktop';
+import { assetBlob } from '@/lib/asset';
 import { env } from '@/lib/env';
 import { money } from '@/lib/format';
 import { providerName, quotaItems, type LimitsInput, type QuotaItem } from '@/lib/limits';
@@ -31,14 +33,14 @@ let glyphs: Record<'claude' | 'codex', HTMLCanvasElement> | null = null;
 async function loadGlyphs() {
   const box = GLYPH * S;
   const canvas = () => Object.assign(document.createElement('canvas'), { width: box, height: box });
-  // Claude's mark: the SVG's one path, filled. (The build may inline the SVG with its quotes as ', so either.)
+  // Claude's mark: the SVG's one path, filled. (The build inlines the SVG, with its quotes as ', so either.)
   const claude = canvas();
-  const svg = await (await fetch(claudeMark)).text();
+  const svg = await (await assetBlob(claudeMark)).text();
   const ctx = claude.getContext('2d')!;
   ctx.scale(box / 248, box / 248);
   ctx.fill(new Path2D(svg.match(/\sd=["']([^"']+)["']/)![1]));
   // Codex's: the dark knot of its app icon, without the light square round it, cropped to the knot.
-  const img = await createImageBitmap(await (await fetch(codexMark)).blob());
+  const img = await createImageBitmap(await assetBlob(codexMark));
   const src = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
   const sctx = src.getContext('2d', { willReadFrequently: true })!;
   sctx.drawImage(img, 0, 0);
