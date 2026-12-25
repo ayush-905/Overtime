@@ -3,7 +3,7 @@
 What changed in each release of Overtime. The newest is first, and each one has its download on
 [GitHub Releases](https://github.com/ayush-905/Overtime/releases).
 
-## Unreleased
+## 0.6.8 (25 December 2026)
 
 - **A limit reset shows as one.** When you use one of Claude's limit resets, the window keeps its
   usual end but starts again from nothing, and Overtime went on counting what you'd spent before
