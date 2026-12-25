@@ -12,7 +12,7 @@ import { spendSummary } from '../lib/limits.js';
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
 
 test('OpenAI standard rates distinguish versions, cached input and cache writes', () => {
-  // Official USD per million tokens, checked 2026-12-12.
+  // Official USD per million tokens, checked 2026-12-25.
   const rates = [
     ['gpt-6.3-astra', 8, 0.4, 40, 10],
     ['gpt-6.2-astra', 8, 0.4, 40, 10],
@@ -22,6 +22,7 @@ test('OpenAI standard rates distinguish versions, cached input and cache writes'
     ['gpt-6-astra', 10, 1, 50, 12.5],
     ['gpt-6.1-terra', 1, 0.05, 5, 1.25],
     ['gpt-6-luna', 0.1, 0.01, 0.5, 0.125],
+    ['gpt-6.2-cyber', 40, 2, 200, 50],
     ['gpt-6-cyber', 20, 2, 100, 25],
     ['gpt-5.6-sol', 5, 0.5, 30, 6.25],
     ['gpt-5.6', 5, 0.5, 30, 6.25],
@@ -79,6 +80,7 @@ test('long-context pricing includes cached tokens and applies to the whole reque
   close(longContextSurcharge('gpt-6.1-sol', { fresh: 270_000, read: 2000, write: 1, output: 1000 }), 0.5452025);
   // Output alone cannot push a request into the long-input tier.
   close(priceTokens('gpt-6.1-sol', { fresh: 1000, output: 300_000 }).output, 3);
+  assert.equal(longContextFrom('gpt-6.2-cyber'), 272_000);
   assert.equal(longContextFrom('gpt-5.6-cyber'), null);
 });
 
@@ -90,6 +92,7 @@ test('Claude current and legacy rates include both cache TTLs and snapshot IDs',
     ['mythos-5-1', 10, 50, 0.25],
     ['fable-5', 10, 50, 1],
     ['mythos-5', 10, 50, 1],
+    ['opus-5-6', 4, 20, 0.2],
     ['opus-5-5', 4, 20, 0.2],
     ['opus-5', 5, 25, 0.5],
     ['opus-4-8', 5, 25, 0.5],
@@ -98,6 +101,7 @@ test('Claude current and legacy rates include both cache TTLs and snapshot IDs',
     ['opus-4-5', 5, 25, 0.5],
     ['opus-4-1', 15, 75, 1.5],
     ['opus-4', 15, 75, 1.5],
+    ['sonnet-5-6', 2, 10, 0.1],
     ['sonnet-5-5', 2, 10, 0.1],
     ['sonnet-5', 2, 10, 0.2],
     ['sonnet-4-6', 3, 15, 0.3],
@@ -119,6 +123,8 @@ test('Claude current and legacy rates include both cache TTLs and snapshot IDs',
     close(usageCost(`claude-${name}`, usage), expected);
     close(usageCost(`claude-${name}-20260930`, usage), expected);
   }
+  assert.equal(modelInfo('claude-opus-5-6').window, 1_000_000);
+  assert.equal(modelInfo('claude-sonnet-5-6').window, 1_000_000);
   assert.equal(modelInfo('claude-sonnet-5-5').window, 1_000_000);
   assert.equal(modelInfo('claude-haiku-4-5-20251001').window, 200_000);
   assert.equal(modelInfo('claude-sonnet-4-5[1m]').window, 1_000_000);
@@ -155,7 +161,7 @@ test('Claude fast mode applies only to supported versions, including dated Opus 
     cache_read_input_tokens: 2000,
     cache_creation_input_tokens: 1000,
   };
-  for (const model of ['claude-opus-5-5', 'claude-opus-5-20260930', 'claude-opus-4-8']) {
+  for (const model of ['claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5-20260930', 'claude-opus-4-8']) {
     close(usageCost(model, { ...usage, speed: 'fast' }), 2 * usageCost(model, usage));
   }
   close(usageCost('claude-opus-4-6', { ...usage, speed: 'fast' }), usageCost('claude-opus-4-6', usage));
@@ -165,7 +171,7 @@ test('unlisted model versions remain unpriced instead of matching a substring', 
   for (const model of [
     'claude-opus-5-50',
     'claude-opus-4-9',
-    'claude-sonnet-5-6',
+    'claude-sonnet-5-9',
     'claude-fable-5-9',
     'custom-opus-5-5',
     'gpt-6.9-sol',
