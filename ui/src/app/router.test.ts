@@ -22,7 +22,16 @@ import { useUi } from './ui';
 import { startRouter, useRoute } from './router';
 import { replaceParams } from '@/lib/route';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// A step back is a timer (router.ts), then two turns of jsdom's history. Counted in
+// turns, not milliseconds: on a busy machine a timed wait can end before they've run.
+// A few rounds, as one move can set off another.
+const settle = async () => {
+  for (let round = 0; round < 3; round++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
 const go = async (hash: string) => {
   location.hash = hash;
   await settle();
@@ -61,6 +70,10 @@ describe('the open session in the address', () => {
     useUi.getState().closeSession();
     await settle();
     expect(location.hash).toBe('#sessions?range=7');
+    // Stepped back, not written over: it's still there to go forward to.
+    history.forward();
+    await settle();
+    expect(location.hash).toBe('#sessions?range=7&session=abc');
   });
 
   test('another session over the same page takes its place, without another step', async () => {
